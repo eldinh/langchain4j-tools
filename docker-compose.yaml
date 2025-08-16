@@ -1,0 +1,54 @@
+x-ollama-chat: &service-ollama
+  image: ollama/ollama:0.11.3
+  container_name: ollama-chat
+  restart: unless-stopped
+  deploy:
+    resources:
+      limits:
+        cpus: '6.0'
+  ports:
+    - 11434:11434
+  volumes:
+    - ollama:/root/.ollama
+
+x-init-ollama: &init-ollama
+  image: ollama/ollama:latest
+  volumes:
+    - ollama:/root/.ollama
+  entrypoint: /bin/sh
+  environment:
+    - OLLAMA_HOST=ollama-chat:11434
+  command: >
+    sh -c "
+      ollama pull qwen2.5:7b
+    "
+
+
+services:
+  ollama-gpu:
+    <<: *service-ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+
+  ollama-pull-llama-gpu:
+    <<: *init-ollama
+    depends_on:
+      - ollama-gpu
+  postgres:
+    image: postgres:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+volumes:
+  ollama:
+  postgres:
